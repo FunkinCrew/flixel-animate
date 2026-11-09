@@ -39,6 +39,12 @@ class RenderTexture implements IFlxDestroyable
 
 	public function new(width:Int, height:Int, ?graphicKey:String):Void
 	{
+		this.graphicKey = graphicKey ?? '';
+		FilterRenderer.runOnMainThread(() -> initialize(width, height));
+	}
+
+	function initialize(width:Int, height:Int):Void
+	{
 		_renderer = new Context3DRenderer(FlxG.stage.context3D);
 		_renderer.__worldTransform = new Matrix();
 		_renderer.__worldColorTransform = new ColorTransform();
@@ -46,7 +52,6 @@ class RenderTexture implements IFlxDestroyable
 		_bitmaps = [];
 		_camera = new FlxCamera();
 		_matrix = FilterRenderer.matrixPool.get();
-		this.graphicKey = graphicKey ?? '';
 
 		init(width, height);
 	}
@@ -54,6 +59,12 @@ class RenderTexture implements IFlxDestroyable
 	public function draw(?parent:FlxSprite, camera:FlxCamera, matrix:FlxMatrix, ?colorTransform:ColorTransform, ?blend:BlendMode, ?smoothing:Bool,
 			?shader:FlxShader, ?blendTarget:Context3DBlendTarget):Void
 	{
+		if (!lime.system.ThreadPool.isMainThread())
+		{
+			FilterRenderer.runOnMainThread(() -> draw(parent, camera, matrix, colorTransform, blend, smoothing, shader, blendTarget));
+			return;
+		}
+
 		var frame:FlxFrame = graphic.imageFrame.frame;
 
 		if (parent != null)
@@ -76,6 +87,12 @@ class RenderTexture implements IFlxDestroyable
 
 	public function destroy():Void
 	{
+		if (!lime.system.ThreadPool.isMainThread())
+		{
+			FilterRenderer.runOnMainThread(() -> destroy());
+			return;
+		}
+
 		_renderer.__cleanup();
 		_renderer = null;
 
@@ -108,6 +125,12 @@ class RenderTexture implements IFlxDestroyable
 	 */
 	public function init(width:Int, height:Int):Void
 	{
+		if (!lime.system.ThreadPool.isMainThread())
+		{
+			FilterRenderer.runOnMainThread(() -> init(width, height));
+			return;
+		}
+
 		_camera.clearDrawStack();
 		_camera.canvas.graphics.clear();
 		#if FLX_DEBUG
@@ -130,6 +153,12 @@ class RenderTexture implements IFlxDestroyable
 	 */
 	public function drawToCamera(drawCallback:FlxCamera->FlxMatrix->Void):Void
 	{
+		if (!lime.system.ThreadPool.isMainThread())
+		{
+			FilterRenderer.runOnMainThread(() -> drawToCamera(drawCallback));
+			return;
+		}
+
 		_matrix.identity();
 		drawCallback(_camera, _matrix);
 	}
@@ -139,6 +168,12 @@ class RenderTexture implements IFlxDestroyable
 	 */
 	public function render():Void
 	{
+		if (!lime.system.ThreadPool.isMainThread())
+		{
+			FilterRenderer.runOnMainThread(() -> render());
+			return;
+		}
+
 		_camera.render();
 		_camera.canvas.__update(false, true);
 

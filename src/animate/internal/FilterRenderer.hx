@@ -26,6 +26,11 @@ import openfl.geom.Matrix;
 import openfl.geom.Point;
 import openfl.geom.Rectangle;
 import openfl.utils.ObjectPool;
+import lime.system.ThreadPool;
+import funkin.util.MainThreadQueue;
+#if target.threaded
+import sys.thread.Lock;
+#end
 #if !flash
 import animate.internal.filters.MaskShader;
 import openfl.display.Graphics;
@@ -57,6 +62,50 @@ import flixel.util.FlxColor;
 #end
 class FilterRenderer
 {
+	public static function runOnMainThread(callback:Void->Void):Void
+	{
+		runOnMainThreadResult(() ->
+		{
+			callback();
+			return true;
+		});
+	}
+
+	public static function runOnMainThreadResult<T>(callback:Void->T):T
+	{
+		#if target.threaded
+		if (!ThreadPool.isMainThread())
+		{
+			var lock = new Lock();
+			var result:Dynamic = null;
+			var error:Dynamic = null;
+
+			haxe.MainLoop.runInMainThread(function():Void
+			{
+				try
+				{
+					result = callback();
+				}
+				catch (e:Dynamic)
+				{
+					error = e;
+				}
+
+				lock.release();
+			});
+
+			lock.wait();
+
+			if (error != null)
+				throw error;
+
+			return cast result;
+		}
+		#end
+
+		return callback();
+	}
+
 	#if !flash
 	public static function bakeFrame(frame:Frame, currentFrame:Int, layer:Layer):Null<AtlasInstance>
 	{
@@ -156,6 +205,10 @@ class FilterRenderer
 
 	public static function renderGfx(gfx:Graphics):Null<BitmapData>
 	{
+		if (!ThreadPool.isMainThread())
+			return runOnMainThreadResult(() -> renderGfx(gfx));
+
+
 		if (gfx.__bounds == null)
 			return null;
 
@@ -372,8 +425,11 @@ class FilterRenderer
 		return __applyFilter(target, _filterBmp1, _filterBmp2, bitmap, filters, point);
 	}
 
-	static function __applyFilter(target:BitmapData, ?target1:BitmapData, ?target2:BitmapData, bmp:BitmapData, filters:Array<BitmapFilter>, ?point:Point)
-	{
+	static function __applyFilter(target:BitmapData, ?target1:BitmapData, ?target2:BitmapData, bmp:BitmapData, filters:Array<BitmapFilter>, ?point:Point):BitmapData
+ 	{
+		if (!ThreadPool.isMainThread())
+			return runOnMainThreadResult(() -> __applyFilter(target, target1, target2, bmp, filters, point));
+
 		if (filters == null || filters.length == 0)
 			return bmp;
 
@@ -495,6 +551,12 @@ class FilterRenderer
 
 	public static function renderWithShader(target:BitmapData, bitmap:BitmapData, shader:Shader):Void @:privateAccess
 	{
+		if (!ThreadPool.isMainThread())
+		{
+			runOnMainThread(() -> renderWithShader(target, bitmap, shader));
+			return;
+		}	
+		
 		var renderer = FilterRenderer.renderer;
 		renderer.setShader(renderer.__defaultShader);
 		renderer.__setRenderTarget(target);
