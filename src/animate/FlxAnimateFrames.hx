@@ -22,7 +22,6 @@ import haxe.ds.Vector;
 import haxe.io.Path;
 import openfl.filters.BitmapFilter;
 import openfl.filters.BlurFilter;
-
 using StringTools;
 
 /**
@@ -158,7 +157,7 @@ class FlxAnimateFrames extends FlxAtlasFrames
 		for (collection in addedCollections)
 		{
 			if (collection == null || collection.dictionary == null)
-				break;
+				continue;
 			if (collection.dictionary.exists(name))
 				return collection.dictionary.get(name);
 		}
