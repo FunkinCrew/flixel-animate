@@ -427,7 +427,7 @@ class FlxAnimate extends FlxSprite
 		_skewMatrix.setTo(1, Math.tan(skew.y * FlxAngle.TO_RAD), Math.tan(skew.x * FlxAngle.TO_RAD), 1, 0, 0);
 	}
 
-	private inline function set_applyStageMatrix(v:Bool):Bool
+	private function set_applyStageMatrix(v:Bool):Bool
 	{
 		this.applyStageMatrix = v;
 
